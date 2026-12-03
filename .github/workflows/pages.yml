@@ -1,0 +1,43 @@
+name: Deploy from ZIP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip app
+        run: |
+          mkdir _site
+          unzip -q "$(ls *.zip | sort -V | tail -1)" -d _site
+          idx=$(find _site -name index.html | head -1)
+          dir=$(dirname "$idx")
+          if [ "$dir" != "_site" ]; then mv "$dir" _out && rm -rf _site && mv _out _site; fi
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
